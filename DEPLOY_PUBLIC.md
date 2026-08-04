@@ -46,6 +46,8 @@ SUPABASE_BUCKET=roomie-media
 NODE_ENV=production
 ```
 
+Neu ban da co bien `NEXT_PUBLIC_SUPABASE_URL`, backend cung chap nhan bien do thay cho `SUPABASE_URL`. Tuy nhien `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` khong du quyen cho backend nay; van can `SUPABASE_SERVICE_ROLE_KEY` trong Render env.
+
 `render.yaml` da cau hinh `plan: free`, nen khong can Persistent Disk.
 
 ## 4. Link public
