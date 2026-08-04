@@ -12,6 +12,11 @@ const DATA_DIR = process.env.DATA_DIR
 const DB_DIR = path.join(DATA_DIR, 'data');
 const DB_FILE = path.join(DB_DIR, 'roomie-db.json');
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPABASE_SERVICE_ROLE_KEY = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '');
+const SUPABASE_BUCKET = String(process.env.SUPABASE_BUCKET || 'roomie-media');
+const SUPABASE_STATE_TABLE = String(process.env.SUPABASE_STATE_TABLE || 'roomie_state');
+const SUPABASE_STATE_ID = String(process.env.SUPABASE_STATE_ID || 'default');
 const MAX_UPLOAD_FILES = 5;
 const MAX_UPLOAD_VIDEOS = 1;
 const MAX_UPLOAD_BODY_BYTES = 80 * 1024 * 1024;
@@ -69,35 +74,158 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-function ensureDb() {
+function createInitialDb() {
   const catalog = loadCatalog();
+  return {
+    listings: clone(catalog.LISTINGS),
+    posts: clone(catalog.POSTS),
+    users: [],
+    threads: {},
+    contacts: [],
+    reports: [],
+    createdAt: nowIso(),
+    updatedAt: nowIso()
+  };
+}
+
+function useSupabase() {
+  return Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY);
+}
+
+function supabaseHeaders(extra = {}) {
+  return {
+    apikey: SUPABASE_SERVICE_ROLE_KEY,
+    authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+    ...extra
+  };
+}
+
+function ensureLocalDb() {
   if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
   if (!fs.existsSync(DB_FILE)) {
-    const initial = {
-      listings: clone(catalog.LISTINGS),
-      posts: clone(catalog.POSTS),
-      users: [],
-      threads: {},
-      contacts: [],
-      reports: [],
-      createdAt: nowIso(),
-      updatedAt: nowIso()
-    };
-    writeDb(initial);
+    writeLocalDb(createInitialDb());
   }
 }
 
-function readDb() {
-  ensureDb();
+function readLocalDb() {
+  ensureLocalDb();
   return JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
 }
 
-function writeDb(db) {
+function writeLocalDb(db) {
   if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
   db.updatedAt = nowIso();
   const tmp = DB_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
   fs.renameSync(tmp, DB_FILE);
+}
+
+async function readSupabaseDb() {
+  const endpoint = `${SUPABASE_URL}/rest/v1/${encodeURIComponent(SUPABASE_STATE_TABLE)}?id=eq.${encodeURIComponent(SUPABASE_STATE_ID)}&select=state`;
+  const response = await fetch(endpoint, {
+    headers: supabaseHeaders({ accept: 'application/json' })
+  });
+  if (!response.ok) {
+    throw new Error(`Supabase state read failed (${response.status})`);
+  }
+  const rows = await response.json();
+  if (Array.isArray(rows) && rows[0]?.state) return rows[0].state;
+
+  const initial = createInitialDb();
+  await writeSupabaseDb(initial);
+  return initial;
+}
+
+async function writeSupabaseDb(db) {
+  db.updatedAt = nowIso();
+  const endpoint = `${SUPABASE_URL}/rest/v1/${encodeURIComponent(SUPABASE_STATE_TABLE)}?on_conflict=id`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: supabaseHeaders({
+      'content-type': 'application/json',
+      prefer: 'resolution=merge-duplicates,return=minimal'
+    }),
+    body: JSON.stringify({
+      id: SUPABASE_STATE_ID,
+      state: db,
+      updated_at: db.updatedAt
+    })
+  });
+  if (!response.ok) {
+    throw new Error(`Supabase state write failed (${response.status})`);
+  }
+}
+
+async function readDb() {
+  if (useSupabase()) return readSupabaseDb();
+  return readLocalDb();
+}
+
+async function writeDb(db) {
+  if (useSupabase()) return writeSupabaseDb(db);
+  writeLocalDb(db);
+}
+
+async function ensureSupabaseBucket() {
+  if (!useSupabase()) return;
+  const endpoint = `${SUPABASE_URL}/storage/v1/bucket`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: supabaseHeaders({ 'content-type': 'application/json' }),
+    body: JSON.stringify({
+      id: SUPABASE_BUCKET,
+      name: SUPABASE_BUCKET,
+      public: false,
+      file_size_limit: MAX_UPLOAD_VIDEO_BYTES,
+      allowed_mime_types: [
+        ...Object.keys(IMAGE_TYPE_EXTENSION),
+        ...Object.keys(VIDEO_TYPE_EXTENSION)
+      ]
+    })
+  });
+  if (response.ok || [400, 409].includes(response.status)) return;
+  throw new Error(`Supabase bucket setup failed (${response.status})`);
+}
+
+async function saveUploadedFile(filename, file) {
+  if (!useSupabase()) {
+    if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+    fs.writeFileSync(path.join(UPLOAD_DIR, filename), file.data);
+    return;
+  }
+
+  await ensureSupabaseBucket();
+  const endpoint = `${SUPABASE_URL}/storage/v1/object/${encodeURIComponent(SUPABASE_BUCKET)}/${encodeURIComponent(filename)}`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: supabaseHeaders({
+      'content-type': file.type || 'application/octet-stream',
+      'x-upsert': 'false'
+    }),
+    body: file.data
+  });
+  if (!response.ok) {
+    throw new Error(`Supabase upload failed (${response.status})`);
+  }
+}
+
+async function proxySupabaseUpload(res, uploadRelativePath) {
+  const filename = path.basename(uploadRelativePath);
+  if (!filename || filename !== uploadRelativePath) return notFound(res);
+
+  const endpoint = `${SUPABASE_URL}/storage/v1/object/${encodeURIComponent(SUPABASE_BUCKET)}/${encodeURIComponent(filename)}`;
+  const response = await fetch(endpoint, {
+    headers: supabaseHeaders()
+  });
+  if (!response.ok) return notFound(res);
+
+  const contentType = response.headers.get('content-type') || MIME[path.extname(filename).toLowerCase()] || 'application/octet-stream';
+  const body = Buffer.from(await response.arrayBuffer());
+  res.writeHead(200, {
+    'content-type': contentType,
+    'cache-control': 'public, max-age=86400'
+  });
+  res.end(body);
 }
 
 function json(res, status, payload) {
@@ -449,11 +577,17 @@ function normalizeListing(catalog, payload, user) {
 
 async function handleApi(req, res, url) {
   const catalog = loadCatalog();
-  const db = readDb();
 
   if (req.method === 'GET' && url.pathname === '/api/health') {
-    return json(res, 200, { ok: true, service: 'roomie-api', time: nowIso() });
+    return json(res, 200, {
+      ok: true,
+      service: 'roomie-api',
+      storage: useSupabase() ? 'supabase' : 'local-json',
+      time: nowIso()
+    });
   }
+
+  const db = await readDb();
 
   if (req.method === 'GET' && url.pathname === '/api/bootstrap') {
     return json(res, 200, {
@@ -481,7 +615,7 @@ async function handleApi(req, res, url) {
     const index = db.users.findIndex(item => item.id === user.id);
     if (index >= 0) db.users[index] = { ...db.users[index], ...user };
     else db.users.push({ ...user, createdAt: nowIso() });
-    writeDb(db);
+    await writeDb(db);
     return json(res, 200, { user });
   }
 
@@ -491,8 +625,6 @@ async function handleApi(req, res, url) {
     const saved = [];
     let imageCount = 0;
     let videoCount = 0;
-
-    if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
     for (const file of files) {
       const kind = file.fieldName === 'videos' ? 'video' : 'image';
@@ -507,8 +639,7 @@ async function handleApi(req, res, url) {
       const filename = uploadFilename(file.filename, file.type, kind);
       if (!filename) continue;
 
-      const target = path.join(UPLOAD_DIR, filename);
-      fs.writeFileSync(target, file.data);
+      await saveUploadedFile(filename, file);
       if (kind === 'image') imageCount += 1;
       else videoCount += 1;
       saved.push({
@@ -533,7 +664,7 @@ async function handleApi(req, res, url) {
     const listing = normalizeListing(catalog, body, body.user);
     if (!listing.title) return json(res, 400, { error: 'Listing title is required' });
     db.listings.unshift(listing);
-    writeDb(db);
+    await writeDb(db);
     return json(res, 201, { listing });
   }
 
@@ -569,7 +700,7 @@ async function handleApi(req, res, url) {
     }
     listing.stats = listing.stats || {};
     listing.stats.reviews = listing.reviews.length;
-    writeDb(db);
+    await writeDb(db);
     return json(res, existingIndex >= 0 ? 200 : 201, { listing, review });
   }
 
@@ -586,7 +717,7 @@ async function handleApi(req, res, url) {
     if (!comment.text) return json(res, 400, { error: 'Comment text is required' });
     post.comments = post.comments || [];
     post.comments.push(comment);
-    writeDb(db);
+    await writeDb(db);
     return json(res, 201, { post, comment });
   }
 
@@ -597,7 +728,7 @@ async function handleApi(req, res, url) {
     if (!post) return notFound(res);
     const delta = body.liked ? 1 : -1;
     post.likes = Math.max(0, cleanNumber(post.likes, 0) + delta);
-    writeDb(db);
+    await writeDb(db);
     return json(res, 200, { post });
   }
 
@@ -611,7 +742,7 @@ async function handleApi(req, res, url) {
       createdAt: nowIso()
     };
     db.reports.push(report);
-    writeDb(db);
+    await writeDb(db);
     return json(res, 201, { report });
   }
 
@@ -628,7 +759,7 @@ async function handleApi(req, res, url) {
       return json(res, 400, { error: 'Name, email and message are required' });
     }
     db.contacts.push(contact);
-    writeDb(db);
+    await writeDb(db);
     return json(res, 201, { contact });
   }
 
@@ -643,7 +774,7 @@ async function handleApi(req, res, url) {
     const name = cleanText(body.name, 120);
     if (!name) return json(res, 400, { error: 'Participant name is required' });
     const thread = ensureThread(db, user, name, body.topic, body.contact);
-    writeDb(db);
+    await writeDb(db);
     return json(res, 200, { thread: { topic: thread.topic, contact: thread.contact || {}, msgs: thread.msgs, updatedAt: thread.updatedAt } });
   }
 
@@ -656,18 +787,21 @@ async function handleApi(req, res, url) {
     const thread = ensureThread(db, user, name, body.topic, body.contact);
     thread.msgs.push({ me: true, text, createdAt: nowIso() });
     thread.updatedAt = nowIso();
-    writeDb(db);
+    await writeDb(db);
     return json(res, 201, { thread: { topic: thread.topic, contact: thread.contact || {}, msgs: thread.msgs, updatedAt: thread.updatedAt } });
   }
 
   return notFound(res);
 }
 
-function serveStatic(req, res, url) {
+async function serveStatic(req, res, url) {
   let pathname = decodeURIComponent(url.pathname);
   if (pathname === '/') pathname = '/index.html';
   if (pathname.startsWith('/uploads/')) {
     const uploadRelativePath = pathname.replace(/^\/uploads\//, '');
+    if (useSupabase()) {
+      return proxySupabaseUpload(res, uploadRelativePath);
+    }
     const filePath = path.normalize(path.join(UPLOAD_DIR, uploadRelativePath));
     if (!filePath.startsWith(UPLOAD_DIR)) return notFound(res);
     return fs.readFile(filePath, (err, data) => {
@@ -697,15 +831,15 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) {
       await handleApi(req, res, url);
     } else {
-      serveStatic(req, res, url);
+      await serveStatic(req, res, url);
     }
   } catch (error) {
     json(res, 500, { error: error.message || 'Internal server error' });
   }
 });
 
-ensureDb();
+if (!useSupabase()) ensureLocalDb();
 server.listen(PORT, HOST, () => {
   console.log(`Roomie MVP running at http://${HOST}:${PORT}`);
-  console.log(`Roomie data directory: ${DATA_DIR}`);
+  console.log(`Roomie storage mode: ${useSupabase() ? 'supabase' : DATA_DIR}`);
 });

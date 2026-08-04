@@ -1,65 +1,99 @@
-# Deploy Roomie.vn công khai và lưu dữ liệu khi tắt máy
+# Deploy Roomie.vn cong khai bang Render Free + Supabase Free
 
-Mục tiêu: đưa web lên cloud để người khác vào được bằng link HTTPS, đăng bài/chỉnh bài/upload ảnh-video được, dữ liệu vẫn còn khi máy cá nhân tắt.
+Muc tieu: web co link public, nguoi khac vao dang bai/upload anh-video duoc, du lieu van con khi may ca nhan tat.
 
-## Phương án dễ nhất cho code hiện tại
+## Kien truc hien tai
 
-Chọn **Render Web Service + Persistent Disk**.
+- Render Free: chay Node server va frontend.
+- Supabase Free: luu database va file upload.
+- Local fallback: neu khong co bien moi truong Supabase, app van chay bang file `data/roomie-db.json` va thu muc `uploads/` tren may.
 
-Lý do: dự án hiện là một Node server phục vụ cả frontend, API, file upload và file JSON `roomie-db.json`. Nếu dùng Render kèm Persistent Disk, ta không phải viết lại app sang database ngay. Chỉ cần để dữ liệu ở thư mục `DATA_DIR=/opt/render/project/src/storage`.
+## 1. Tao Supabase project
 
-Lưu ý: Render Persistent Disk thường cần gói trả phí. Nếu dùng gói free không có disk, file JSON và upload có thể mất khi redeploy/restart.
+1. Vao https://supabase.com
+2. Tao project moi.
+3. Vao **SQL Editor**.
+4. Copy noi dung file `supabase/schema.sql` va bam **Run**.
 
-## Những gì đã chuẩn bị trong code
+File SQL se tao:
 
-- `server.js` đã hỗ trợ biến môi trường `DATA_DIR`.
-- Local vẫn chạy như cũ bằng `npm start`.
-- Khi deploy cloud:
-  - Database demo nằm ở `/opt/render/project/src/storage/data/roomie-db.json`.
-  - File upload nằm ở `/opt/render/project/src/storage/uploads`.
-  - Link `/uploads/...` vẫn xem được từ trình duyệt.
-- `render.yaml` đã cấu hình sẵn service, health check và persistent disk 1GB.
+- Bang `public.roomie_state` de luu toan bo du lieu demo dang JSONB.
+- Bucket `roomie-media` de luu anh/video upload.
 
-## Các bước làm trên Render
+## 2. Lay Supabase env
 
-1. Tạo tài khoản tại Render.
-2. Đưa thư mục dự án này lên GitHub.
-3. Vào Render Dashboard, chọn **New +** -> **Blueprint** nếu dùng `render.yaml`, hoặc **Web Service** nếu tạo thủ công.
-4. Kết nối repository GitHub chứa dự án.
-5. Nếu tạo thủ công, điền:
-   - Runtime: `Node`
-   - Build Command: `npm install`
-   - Start Command: `npm start`
-   - Health Check Path: `/api/health`
-   - Environment Variable:
-     - `NODE_ENV=production`
-     - `DATA_DIR=/opt/render/project/src/storage`
-6. Thêm Persistent Disk:
-   - Name: `roomie-storage`
-   - Mount path: `/opt/render/project/src/storage`
-   - Size: `1GB`
-7. Bấm deploy. Sau khi deploy xong, Render sẽ cấp link dạng:
-   - `https://roomie-mvp.onrender.com`
+Trong Supabase Dashboard:
 
-## Kiểm tra sau khi deploy
+1. Vao **Project Settings** -> **API**.
+2. Copy:
+   - `Project URL`
+   - `service_role key`
 
-Mở:
+Can than: `service_role key` la secret, khong dua len GitHub, khong gui cong khai.
+
+## 3. Deploy tren Render
+
+1. Vao Render Dashboard.
+2. Chon **New +** -> **Blueprint**.
+3. Chon repo GitHub `AnhQuanNguyen1/web-mvp`.
+4. Render se doc `render.yaml`.
+5. Khi Render hoi env vars, dien:
+
+```text
+SUPABASE_URL=<Project URL cua Supabase>
+SUPABASE_SERVICE_ROLE_KEY=<service_role key cua Supabase>
+SUPABASE_BUCKET=roomie-media
+NODE_ENV=production
+```
+
+`render.yaml` da cau hinh `plan: free`, nen khong can Persistent Disk.
+
+## 4. Link public
+
+Ten service hien la `roomie-mvp`, link Render du kien:
+
+```text
+https://roomie-mvp.onrender.com
+```
+
+Neu Render cho doi ten service, ban co the dat ten chung chung hon:
+
+```text
+roomie-ha-noi
+tim-phong-roomie
+phongtro-mvp
+```
+
+Link public se khong co ten GitHub cua ban.
+
+## 5. Kiem tra sau deploy
+
+Mo:
 
 ```text
 https://ten-web-cua-ban.onrender.com/api/health
 ```
 
-Nếu thấy JSON trả về là server đang sống.
+Neu thanh cong, response co dang:
 
-Sau đó kiểm tra đủ 4 việc:
+```json
+{
+  "ok": true,
+  "service": "roomie-api",
+  "storage": "supabase"
+}
+```
 
-1. Đăng ký/đăng nhập thử.
-2. Đăng một tin mới có ảnh/video.
-3. Refresh web, tìm lại tin vừa đăng.
-4. Tắt máy cá nhân, dùng điện thoại/thiết bị khác mở lại link Render.
+Sau do test:
 
-## Giới hạn của phương án này
+1. Dang ky/dang nhap thu.
+2. Dang mot tin moi co anh.
+3. Refresh web va tim lai tin vua dang.
+4. Mo bang dien thoai hoac may khac.
+5. Tat may ca nhan, link Render van vao duoc.
 
-- Đây vẫn là MVP, chưa có tài khoản thật với mật khẩu mã hóa/database production.
-- File JSON phù hợp demo/lớp học, chưa phù hợp nếu có rất nhiều người dùng cùng lúc.
-- Nếu muốn làm bản nghiêm túc hơn sau này, nên chuyển sang Supabase/Postgres để lưu users, listings, reviews, chat và dùng object storage cho ảnh/video.
+## Ghi chu quan trong
+
+- Render Free co the ngu sau mot thoi gian khong ai vao; lan mo dau se cham hon.
+- Supabase Free van co gioi han dung luong va bandwidth, nhung du cho demo/MVP lop hoc.
+- App hien van la MVP demo, chua co auth/mat khau production thuc su.
