@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roomie — Ở ghép hợp gu | Tìm phòng trọ &amp; bạn cùng phòng tại Hà Nội</title>
+<meta name="description" content="Roomie là MVP tìm phòng trọ và người ở ghép tại Hà Nội. Lọc theo khu vực, ngân sách, tiện ích và thói quen sống để tìm lựa chọn hợp gu hơn.">
+<meta property="og:title" content="Roomie — Ở ghép hợp gu">
+<meta property="og:description" content="Một nơi để tìm, thay vì trăm hội nhóm.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231F6F5C'/><path d='M22 58 50 30 78 58' stroke='%23E0A426' stroke-width='11' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+</head>
+<body>
+
+<!-- ============ THANH ĐIỀU HƯỚNG ============ -->
+<header class="site-header" id="top">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="Roomie - trang chủ">
+      <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+        <rect width="100" height="100" rx="24" fill="var(--jade)"/>
+        <path d="M22 58 50 30 78 58" stroke="var(--ochre)" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="38" cy="70" r="7" fill="#fff"/><circle cx="62" cy="70" r="7" fill="#fff"/>
+      </svg>
+      <span class="brand-text">Roomie<em>.vn</em></span>
+    </a>
+
+    <nav class="site-nav" id="siteNav">
+      <a href="#tim-kiem">Tìm phòng</a>
+      <a href="#bang-tin">Bảng tin</a>
+      <a href="#an-toan">An toàn</a>
+      <a href="#cach-hoat-dong">Cách hoạt động</a>
+      <a href="#ve-chung-toi">Về chúng tôi</a>
+    </nav>
+
+    <div class="header-actions">
+      <button class="icon-btn" id="btnChatOpen" aria-label="Hộp thư">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3 1-5.5A8 8 0 1 1 21 12z"/></svg>
+        <span class="dot" id="chatDot" hidden></span>
+      </button>
+      <button class="btn btn-ghost" id="btnLogin">Đăng nhập</button>
+      <button class="btn btn-solid" id="btnPost">Đăng tin</button>
+      <button class="icon-btn menu-toggle" id="btnMenu" aria-label="Mở menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow">MVP tìm trọ tại Hà Nội · <span id="heroCount">0</span> tin đang mở</p>
+      <h1>Tìm phòng hợp ví.<br><span class="hl">Ở ghép hợp gu.</span></h1>
+      <p class="lede">Roomie gom tin phòng, hồ sơ người tìm ghép và bảng tin cộng đồng vào một nơi. Bạn lọc theo khu vực, chi phí, tiện ích và thói quen sống để đi xem phòng tự tin hơn.</p>
+
+      <div class="hero-actions">
+        <a class="btn btn-solid btn-lg" href="#tim-kiem">Bắt đầu tìm</a>
+        <a class="btn btn-soft btn-lg" href="#bang-tin">Xem bảng tin</a>
+      </div>
+
+      <div class="hero-proof">
+        <span>Backend local lưu tin đăng</span>
+        <span>Chat và bình luận demo</span>
+        <span>Giải thích điểm xếp hạng</span>
+      </div>
+
+      <div class="quickmatch" id="quickMatch">
+        <p class="qm-label">Ghép nhanh theo thói quen sống</p>
+        <div class="qm-chips" id="qmChips"></div>
+        <div class="qm-result">
+          <div class="qm-num"><span id="qmCount">0</span> <small>tin phù hợp</small></div>
+          <button class="btn btn-solid btn-lg" id="qmGo">Xem ngay</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chữ ký thị giác: bảng tin giấy dán cột điện, có tab xé số điện thoại -->
+    <div class="hero-board" aria-hidden="true">
+      <div class="hero-photo">
+        <img src="images/real/room-02-pexels-lisa-anna.jpeg" alt="">
+      </div>
+
+      <div class="hero-glance">
+        <span>Gợi ý hôm nay</span>
+        <b>5 tin hợp gu nhất</b>
+      </div>
+
+      <article class="notice notice-a">
+        <div class="notice-top">
+          <span class="badge badge-verified">Đã xác minh</span>
+          <span class="notice-area">Cầu Giấy</span>
+        </div>
+        <h3>Phòng khép kín 22m² · ngõ ô tô tránh</h3>
+        <p class="notice-price">3.200.000<small>đ/tháng</small></p>
+        <div class="notice-tags"><span>Điều hoà</span><span>Nóng lạnh</span><span>Gác xép</span></div>
+        <div class="tearoff">
+          <span>Nhắn</span><span>Nhắn</span><span>Nhắn</span><span>Nhắn</span><span>Nhắn</span><span>Nhắn</span>
+        </div>
+      </article>
+
+      <article class="notice notice-b">
+        <div class="match-dial" style="--pct:94">
+          <span class="dial-num">94<small>%</small></span>
+        </div>
+        <div class="notice-b-copy">
+          <p class="notice-b-name">Minh Anh · 22 tuổi</p>
+          <p class="notice-b-meta">Sạch sẽ · Sòng phẳng · Ngủ sớm</p>
+        </div>
+      </article>
+    </div>
+  </div>
+
+  <!-- Dải số liệu -->
+  <div class="wrap">
+    <dl class="statstrip" id="statStrip"></dl>
+    <p class="stat-note">Dữ liệu được mô phỏng từ nguồn báo chí, website trường và ảnh miễn phí trên internet; các tin trên Roomie vẫn là dữ liệu demo để trình bày sản phẩm.</p>
+  </div>
+</section>
+
+<!-- ============ KHU TÌM KIẾM ============ -->
+<section class="app" id="tim-kiem">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Tìm cái bạn cần</h2>
+      <div class="tabs" role="tablist" id="mainTabs">
+        <button class="tab is-active" data-tab="room" role="tab">Phòng cho thuê</button>
+        <button class="tab" data-tab="roommate" role="tab">Người tìm ghép</button>
+        <button class="tab" data-tab="pass" role="tab">Pass phòng gấp</button>
+      </div>
+    </div>
+
+    <div class="app-grid">
+      <!-- BỘ LỌC -->
+      <aside class="filters" id="filterPanel">
+        <div class="filters-head">
+          <h3>Bộ lọc</h3>
+          <button class="link-btn" id="btnResetFilter">Xoá hết</button>
+        </div>
+
+        <div class="fgroup">
+          <label class="flabel" for="fKeyword">Từ khoá</label>
+          <input type="search" id="fKeyword" class="input" placeholder="ví dụ: gần Bách Khoa, có gác xép…">
+        </div>
+
+        <div class="fgroup">
+          <span class="flabel">Bạn là ai?</span>
+          <div class="chips" id="fRole"></div>
+        </div>
+
+        <div class="fgroup">
+          <span class="flabel">Khu vực Hà Nội</span>
+          <div class="chips chips-scroll" id="fArea"></div>
+        </div>
+
+        <div class="fgroup">
+          <span class="flabel">Ngân sách</span>
+          <div class="seg" id="fPriceMode">
+            <button class="seg-btn is-active" data-mode="total">Tổng chi phí</button>
+            <button class="seg-btn" data-mode="room">Riêng tiền phòng</button>
+          </div>
+          <div class="range-row">
+            <output id="fPriceOut">0 – 10tr</output>
+          </div>
+          <input type="range" id="fPriceMin" class="range" min="0" max="15000000" step="500000" value="0">
+          <input type="range" id="fPriceMax" class="range" min="0" max="15000000" step="500000" value="15000000">
+          <p class="hint">Tổng chi phí = tiền phòng + điện, nước, dịch vụ, gửi xe, internet.</p>
+        </div>
+
+        <div class="fgroup">
+          <span class="flabel">Ở mấy người</span>
+          <div class="chips" id="fOccupants"></div>
+        </div>
+
+        <div class="fgroup">
+          <span class="flabel">Loại vệ sinh</span>
+          <div class="chips" id="fBath"></div>
+        </div>
+
+        <div class="fgroup">
+          <span class="flabel">Nội thất &amp; tiện ích</span>
+          <div class="chips" id="fAmen"></div>
+        </div>
+
+        <div class="fgroup">
+          <span class="flabel">Tính cách người ở ghép</span>
+          <p class="hint">Hệ thống quét từ khoá trong bài đăng và hồ sơ để tính độ hợp gu.</p>
+          <div class="chips" id="fTrait"></div>
+        </div>
+
+        <div class="fgroup">
+          <span class="flabel">Giới tính mong muốn</span>
+          <div class="chips" id="fGender"></div>
+        </div>
+
+        <div class="fgroup">
+          <label class="switch">
+            <input type="checkbox" id="fVerified">
+            <span>Chỉ hiện người đã xác minh CCCD</span>
+          </label>
+        </div>
+      </aside>
+
+      <!-- KẾT QUẢ -->
+      <div class="results">
+        <div class="results-bar">
+          <p class="results-count" id="resultCount">Đang tải…</p>
+          <div class="sort-wrap">
+            <label for="fSort" class="sr-only">Sắp xếp</label>
+            <select id="fSort" class="input select">
+              <option value="match">Hợp gu nhất</option>
+              <option value="new">Mới đăng nhất</option>
+              <option value="price-asc">Giá thấp → cao</option>
+              <option value="trust">Uy tín nhất</option>
+              <option value="hot">Nhiều tương tác nhất</option>
+            </select>
+            <button class="icon-btn filter-toggle" id="btnFilterToggle" aria-label="Mở bộ lọc">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M7 12h10M11 18h2"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="active-filters" id="activeFilters"></div>
+        <div class="cards" id="cardGrid"></div>
+        <div class="empty" id="emptyState" hidden>
+          <h3>Chưa có tin nào khớp bộ lọc này</h3>
+          <p>Thử nới khoảng giá, bỏ bớt một tiêu chí tính cách, hoặc thêm khu vực lân cận.</p>
+          <button class="btn btn-ghost" id="btnEmptyReset">Xoá bộ lọc</button>
+        </div>
+        <button class="btn btn-ghost btn-block" id="btnMore" hidden>Xem thêm tin</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BẢNG TIN ============ -->
+<section class="feed-section" id="bang-tin">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <h2>Bảng tin cộng đồng</h2>
+        <p class="section-sub">Hỏi đáp, review chủ trọ, tìm người ghép gấp. Thứ tự hiển thị do thuật toán xếp hạng quyết định — bấm vào điểm số để xem vì sao bài này lên đầu.</p>
+      </div>
+      <div class="tabs" id="feedTabs">
+        <button class="tab is-active" data-feed="ranked">Đề xuất</button>
+        <button class="tab" data-feed="new">Mới nhất</button>
+        <button class="tab" data-feed="hot">Sôi nổi</button>
+      </div>
+    </div>
+    <div class="feed" id="feedList"></div>
+  </div>
+</section>
+
+<!-- ============ AN TOÀN ============ -->
+<section class="trust" id="an-toan">
+  <div class="wrap">
+    <h2>Bốn lớp lọc trước khi một tin được hiện ra</h2>
+    <p class="section-sub">Tin ảo và cò mồi là lý do người ta ghét đi tìm trọ. Đây là cách Roomie chặn ngay từ cửa.</p>
+    <ol class="ladder" id="trustLadder"></ol>
+    <div class="trust-note">
+      <strong>Về dữ liệu CCCD:</strong> Roomie không lưu ảnh giấy tờ. Bước xác minh do đối tác eKYC xử lý, hệ thống chỉ nhận về kết quả đạt/không đạt và một mã tham chiếu — đúng theo Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.
+    </div>
+  </div>
+</section>
+
+<!-- ============ CÁCH HOẠT ĐỘNG ============ -->
+<section class="how" id="cach-hoat-dong">
+  <div class="wrap">
+    <h2>Từ lúc mở web đến lúc cầm chìa khoá</h2>
+    <ol class="steps" id="stepList"></ol>
+  </div>
+</section>
+
+<!-- ============ VỀ CHÚNG TÔI + LIÊN HỆ ============ -->
+<section class="about" id="ve-chung-toi">
+  <div class="wrap about-grid">
+    <div>
+      <h2>Vì sao chúng tôi làm Roomie</h2>
+      <p>Nhóm chúng tôi đều từng đi thuê trọ ở Hà Nội. Ai cũng có một buổi tối ngồi lướt bảy nhóm Facebook, nhắn hai mươi tin, và nhận lại đúng ba câu trả lời — trong đó hai là môi giới.</p>
+      <p>Vấn đề không phải thiếu phòng. Vấn đề là thông tin nằm rải rác và không ai chịu trách nhiệm về nó. Người thuê không biết tin nào thật; chủ nhà tốt bị lẫn vào giữa cò mồi; và chuyện quan trọng nhất — bạn sẽ sống chung với ai — thì không nền tảng nào hỏi tới.</p>
+      <p>Roomie gom tin về một chỗ, bắt mỗi tin phải có một người thật đứng sau, và coi độ hợp tính cách là một tiêu chí tìm kiếm ngang hàng với giá tiền.</p>
+      <div class="values" id="valueList"></div>
+    </div>
+    <aside class="contact-card" id="lien-he">
+      <h3>Liên hệ</h3>
+      <p>Có tin sai, người dùng đáng ngờ, hay muốn hợp tác? Nhắn cho nhóm.</p>
+      <div class="contact-rows">
+        <div><span>Email</span><a href="mailto:xinchao@roomie.vn">xinchao@roomie.vn</a></div>
+        <div><span>Hotline</span><a href="tel:+842471000000">024 7100 0000</a></div>
+        <div><span>Địa chỉ</span><p>Toà nhà [Tên trường], Hà Nội</p></div>
+        <div><span>Giờ hỗ trợ</span><p>8:00 – 22:00, tất cả các ngày</p></div>
+      </div>
+      <form class="contact-form" id="contactForm">
+        <label class="sr-only" for="cName">Tên</label>
+        <input class="input" id="cName" placeholder="Tên của bạn" required>
+        <label class="sr-only" for="cEmail">Email</label>
+        <input class="input" id="cEmail" type="email" placeholder="Email để chúng tôi trả lời" required>
+        <label class="sr-only" for="cMsg">Nội dung</label>
+        <textarea class="input" id="cMsg" rows="3" placeholder="Bạn cần gì?" required></textarea>
+        <button class="btn btn-solid btn-block" type="submit">Gửi lời nhắn</button>
+      </form>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="faq">
+  <div class="wrap">
+    <h2>Câu hỏi hay gặp</h2>
+    <div class="acc" id="faqList"></div>
+  </div>
+</section>
+
+<!-- ============ NGUỒN DỮ LIỆU ============ -->
+<section class="sources" id="nguon-du-lieu">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <h2>Nguồn dữ liệu tham khảo</h2>
+        <p class="section-sub">Dùng để làm demo sát thực tế hơn: mặt bằng giá, mốc trường/khu phố và ảnh phòng minh hoạ có nguồn rõ ràng.</p>
+      </div>
+    </div>
+    <div class="source-list" id="sourceList"></div>
+  </div>
+</section>
+
+<!-- ============ FOOTER ============ -->
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <a class="brand" href="#top">
+        <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="24" fill="var(--ochre)"/>
+          <path d="M22 58 50 30 78 58" stroke="var(--ink)" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="brand-text">Roomie<em>.vn</em></span>
+      </a>
+      <p class="foot-tag">Một nơi để tìm, thay vì trăm hội nhóm.</p>
+    </div>
+    <div><h4>Sản phẩm</h4><a href="#tim-kiem">Tìm phòng</a><a href="#tim-kiem">Tìm người ghép</a><a href="#bang-tin">Bảng tin</a><a href="#cach-hoat-dong">Cách hoạt động</a></div>
+    <div><h4>Cộng đồng</h4><a href="#an-toan">Quy tắc cộng đồng</a><a href="#an-toan">Báo cáo tin lừa đảo</a><a href="#bang-tin">Cẩm nang thuê trọ</a></div>
+    <div><h4>Pháp lý</h4><a href="#">Điều khoản sử dụng</a><a href="#">Chính sách bảo mật</a><a href="#nguon-du-lieu">Nguồn dữ liệu</a><a href="#lien-he">Liên hệ</a></div>
+  </div>
+  <div class="wrap footer-bottom">
+    <p>© 2026 Roomie — Đồ án môn TIN314. Dữ liệu trên trang là dữ liệu mẫu phục vụ trình bày.</p>
+    <p>Làm tại Hà Nội</p>
+  </div>
+</footer>
+
+<!-- ============ MODAL: CHI TIẾT TIN ============ -->
+<div class="overlay" id="detailOverlay" hidden>
+  <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <button class="modal-close" type="button" data-close aria-label="Đóng">&times;</button>
+    <div id="detailBody"></div>
+  </div>
+</div>
+
+<!-- ============ MODAL: ĐĂNG NHẬP / XÁC THỰC ============ -->
+<div class="overlay" id="authOverlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <button class="modal-close" type="button" data-close aria-label="Đóng">&times;</button>
+    <div id="authBody"></div>
+  </div>
+</div>
+
+<!-- ============ MODAL: ĐĂNG TIN ============ -->
+<div class="overlay" id="postOverlay" hidden>
+  <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="postTitle">
+    <button class="modal-close" type="button" data-close aria-label="Đóng">&times;</button>
+    <div id="postBody"></div>
+  </div>
+</div>
+
+<!-- ============ NGĂN CHAT ============ -->
+<aside class="chat-drawer" id="chatDrawer" hidden>
+  <header class="chat-head">
+    <div><strong id="chatWith">Hộp thư</strong><small id="chatSub">Tin nhắn của bạn</small></div>
+    <button class="icon-btn" type="button" id="btnChatClose" aria-label="Đóng hộp thư">&times;</button>
+  </header>
+  <div class="chat-list" id="chatList"></div>
+  <div class="chat-thread" id="chatThread" hidden></div>
+  <form class="chat-form" id="chatForm" hidden>
+    <input class="input" id="chatInput" placeholder="Ghi chú nội dung đã trao đổi… (đừng chuyển cọc trước khi xem phòng)" autocomplete="off">
+    <button class="btn btn-solid" type="submit">Gửi</button>
+  </form>
+</aside>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

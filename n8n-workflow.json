@@ -1,0 +1,117 @@
+{
+  "name": "Roomie - Kiem duyet tin dang & gan nhan tinh cach",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "roomie-new-listing",
+        "responseMode": "lastNode"
+      },
+      "id": "webhook-1",
+      "name": "Nhan tin dang moi",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Quet tu khoa trong noi dung bai dang de tu gan nhan tinh cach\nconst TRAITS = {\n  'sach-se': ['sach se','gon gang','sach'],\n  'song-phang': ['song phang','ro rang tien','chia doi'],\n  'thang-than': ['thang than','thang tinh','noi thang'],\n  'that-tha': ['that tha','trung thuc'],\n  'yen-tinh': ['yen tinh','khong on'],\n  'ngu-som': ['ngu som'],\n  'cu-dem': ['thuc khuya','cu dem'],\n  'khong-thuoc': ['khong hut thuoc'],\n  'nau-an': ['nau an','tu nau'],\n  'thu-cung': ['thu cung','nuoi meo','nuoi cho']\n};\n\nfunction boDau(s){\n  return s.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();\n}\n\nconst out = [];\nfor (const item of $input.all()) {\n  const text = boDau((item.json.title || '') + ' ' + (item.json.desc || ''));\n  const found = [];\n  for (const [id, kws] of Object.entries(TRAITS)) {\n    if (kws.some(k => text.includes(k))) found.push(id);\n  }\n  // Co dau hieu lua dao khong?\n  const coDauHieu = ['chuyen khoan truoc','coc truoc khi xem','khong can xem phong','gia re bat thuong']\n    .some(k => text.includes(k));\n  const giaQuaThap = Number(item.json.priceRoom || 0) < 1200000;\n\n  out.push({ json: {\n    ...item.json,\n    autoTraits: found,\n    risk: (coDauHieu ? 60 : 0) + (giaQuaThap ? 30 : 0) + (item.json.authorTrust < 2 ? 20 : 0)\n  }});\n}\nreturn out;"
+      },
+      "id": "code-1",
+      "name": "Gan nhan tinh cach + cham diem rui ro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "version": 2 },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.risk }}",
+              "rightValue": 50,
+              "operator": { "type": "number", "operation": "gte" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-1",
+      "name": "Rui ro cao?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [-20, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "kiemduyet@roomie.vn",
+        "subject": "=[Roomie] Tin dang nghi ngo - diem rui ro {{ $json.risk }}",
+        "message": "=Tieu de: {{ $json.title }}\nKhu vuc: {{ $json.area }}\nGia phong: {{ $json.priceRoom }}\nNguoi dang: {{ $json.authorName }} (lop xac minh {{ $json.authorTrust }})\nDiem rui ro: {{ $json.risk }}/100\n\nNoi dung:\n{{ $json.desc }}\n\nTin nay da bi an tam thoi, cho kiem duyet vien duyet tay."
+      },
+      "id": "gmail-1",
+      "name": "Bao doi kiem duyet",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [200, 180]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tin an toan: duyet tu dong va tra ket qua ve cho website\nreturn $input.all().map(i => ({ json: { status: 'approved', id: i.json.id, autoTraits: i.json.autoTraits } }));"
+      },
+      "id": "code-2",
+      "name": "Duyet tu dong",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [200, 420]
+    },
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "cronExpression", "expression": "0 8 * * *" }] }
+      },
+      "id": "cron-1",
+      "name": "8h sang moi ngay",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-460, 620]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ghep tin moi trong 24h voi ho so nguoi dung, gui email 'phong hop gu hom nay'\n// (Trong ban that, hai mang duoi day duoc doc tu co so du lieu)\nconst users = $('Doc ho so nguoi dung').all().map(i => i.json);\nconst listings = $('Doc tin moi 24h').all().map(i => i.json);\n\nconst ketQua = [];\nfor (const u of users) {\n  const goiY = listings\n    .map(l => {\n      const trung = (u.traits || []).filter(t => (l.traits || []).includes(t)).length;\n      const hopGu = Math.round((trung / Math.max((u.traits || []).length, 1)) * 100);\n      return { ...l, hopGu };\n    })\n    .filter(l => l.hopGu >= 60 && l.priceTotal <= u.budgetMax && u.areas.includes(l.area))\n    .sort((a, b) => b.hopGu - a.hopGu)\n    .slice(0, 5);\n  if (goiY.length) ketQua.push({ json: { email: u.email, name: u.name, goiY } });\n}\nreturn ketQua;"
+      },
+      "id": "code-3",
+      "name": "Tinh do hop gu hang ngay",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-240, 620]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Roomie: {{ $json.goiY.length }} phong hop gu voi ban hom nay",
+        "message": "=Chao {{ $json.name }},\n\nHom qua co them tin moi, va day la nhung tin hop gu voi ban nhat:\n\n{{ $json.goiY.map(l => `- ${l.title} — ${l.hopGu}% hop gu — ${l.priceTotal}d/thang — ${l.area}`).join('\\n') }}\n\nMo Roomie de xem chi tiet va nhan tin cho nguoi dang.\n\n— Roomie.vn"
+      },
+      "id": "gmail-2",
+      "name": "Gui email goi y hang ngay",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [-20, 620]
+    }
+  ],
+  "connections": {
+    "Nhan tin dang moi": { "main": [[{ "node": "Gan nhan tinh cach + cham diem rui ro", "type": "main", "index": 0 }]] },
+    "Gan nhan tinh cach + cham diem rui ro": { "main": [[{ "node": "Rui ro cao?", "type": "main", "index": 0 }]] },
+    "Rui ro cao?": {
+      "main": [
+        [{ "node": "Bao doi kiem duyet", "type": "main", "index": 0 }],
+        [{ "node": "Duyet tu dong", "type": "main", "index": 0 }]
+      ]
+    },
+    "8h sang moi ngay": { "main": [[{ "node": "Tinh do hop gu hang ngay", "type": "main", "index": 0 }]] },
+    "Tinh do hop gu hang ngay": { "main": [[{ "node": "Gui email goi y hang ngay", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "pinData": {},
+  "meta": { "instanceId": "roomie-demo" },
+  "tags": ["roomie", "kiem-duyet", "matching"]
+}

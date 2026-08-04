@@ -1,0 +1,13 @@
+{
+  "name": "roomie-mvp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Roomie.vn MVP frontend + Node backend demo",
+  "scripts": {
+    "start": "node --preserve-symlinks-main server.js",
+    "dev": "node --preserve-symlinks-main server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

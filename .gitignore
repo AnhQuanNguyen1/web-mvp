@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+.tmp-cloud-data/
+.DS_Store
+.tools/
+*.log
+
+# Runtime data for local/cloud demos. The app recreates roomie-db.json from data.js.
+data/roomie-db.json
+data/roomie-db.json.tmp
+uploads/
+uploads/*.tmp
