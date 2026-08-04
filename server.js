@@ -579,6 +579,34 @@ async function handleApi(req, res, url) {
   const catalog = loadCatalog();
 
   if (req.method === 'GET' && url.pathname === '/api/health') {
+    if (url.searchParams.get('deep') === '1') {
+      try {
+        const db = await readDb();
+        return json(res, 200, {
+          ok: true,
+          service: 'roomie-api',
+          storage: useSupabase() ? 'supabase' : 'local-json',
+          counts: {
+            listings: Array.isArray(db.listings) ? db.listings.length : 0,
+            posts: Array.isArray(db.posts) ? db.posts.length : 0,
+            users: Array.isArray(db.users) ? db.users.length : 0
+          },
+          time: nowIso()
+        });
+      } catch (error) {
+        return json(res, 500, {
+          ok: false,
+          service: 'roomie-api',
+          storage: useSupabase() ? 'supabase' : 'local-json',
+          error: error.message || 'Deep health check failed',
+          hint: useSupabase()
+            ? 'Check SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and run supabase/schema.sql in Supabase SQL Editor.'
+            : 'Local JSON fallback failed; check DATA_DIR permissions.',
+          time: nowIso()
+        });
+      }
+    }
+
     return json(res, 200, {
       ok: true,
       service: 'roomie-api',
